@@ -10,6 +10,8 @@ const TAU = Math.PI * 2;
 const QUARTER = Math.PI / 2;
 const FOV = 35;
 const ROWS = 10;
+/** White margin around each image on the cube. */
+const FRAME = 0.045;
 const REST_YAW = 0.62;
 const REST_PITCH = 0.42;
 /** Faces 0 to 3 are the sides, then top and bottom. */
@@ -93,6 +95,7 @@ export class CubeScene {
           uSizeA: { value: new Vector2(1, 1) }, uSizeB: { value: new Vector2(1, 1) },
           uAspect: { value: 1 }, uRows: { value: ROWS }, uSeed: { value: i + 1 },
           uTime: { value: 0 }, uLoad: { value: 0 }, uView: { value: 0 }, uMix: { value: 0 },
+          uFrame: { value: FRAME }, uFocus: { value: 0 },
           uKeep: { value: Array.from({ length: KEEP }, () => new Vector4(2, 2, 2, 2)) },
         },
       });
@@ -336,12 +339,12 @@ export class CubeScene {
     // Nothing to draw once the hero has scrolled away
     if (this.recede >= 1) return;
     if (!reducedMotion) this.time += dt;
-    this.layout(front);
+    this.layout(front, dt);
     this.renderer.render(this.scene, this.camera);
     this.events.onFrame(this.renderer.getContext() as WebGL2RenderingContext, this.canvas);
   }
 
-  private layout(front: number) {
+  private layout(front: number, dt: number) {
     const v = this.view;
     const active = this.open || v > 0.0005 ? (this.open ? this.current : front) : -1;
 
@@ -379,6 +382,10 @@ export class CubeScene {
       u.uAspect.value = aspect;
       u.uTime.value = this.time;
       u.uView.value = isActive ? smooth(clamp((v - 0.3) / 0.7, 0, 1)) : 0;
+      // Only the image in front is in colour. It comes in as the cube turns.
+      const focus = i === (this.open ? this.current : front) ? 1 : 0;
+      u.uFocus.value = isActive && v === 1 ? 1 : lerp(u.uFocus.value, focus, 1 - Math.exp(-dt * 6));
+      u.uFrame.value = isActive ? FRAME * (1 - smooth(clamp((v - 0.35) / 0.5, 0, 1))) : FRAME;
       u.uLoad.value = isActive ? load : load * others;
     });
   }
