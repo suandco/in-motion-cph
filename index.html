@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>In-Motion Copenhagen</title>
+    <meta name="claude:search" content="Interactive site for In-Motion Copenhagen, a strategic vision for safer cycling in 2050. Turn a 3D photo cube on a white page, enter each face as a full-screen mosaic image, read the project statement and explore a field of floating keywords and data." />
+    <meta name="description" content="A strategic direction for safer micromobility in Copenhagen 2050." />
+    <meta name="theme-color" content="#ffffff" />
+    <script type="module" src="/src/main.ts"></script>
+  </head>
+  <body>
+    <header class="nav">
+      <a class="nav-link nav-home" href="#home">cph in motion</a>
+      <nav aria-label="Main">
+        <a class="nav-link" href="#about">About</a>
+        <a class="nav-link" href="#key-data">Key data</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="hero" id="home" data-section>
+        <canvas id="scene" aria-hidden="true"></canvas>
+        <div class="hero-ui">
+          <h1>What if the best cycling city in the world was also <em>the safest?</em></h1>
+          <div class="face-info">
+            <button type="button" id="enter-face">
+              <span id="face-name"></span>
+              <span class="face-action">Enter</span>
+            </button>
+            <div class="turn">
+              <button type="button" id="turn-prev" aria-label="Turn cube to the previous image">←</button>
+              <button type="button" id="turn-next" aria-label="Turn cube to the next image">→</button>
+              <span>Drag to turn</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="about" id="about" data-section>
+        <p class="statement">
+          Copenhagen feels safer to ride every year, but <em>injuries do not go down.</em>
+          Its tracks were built for ordinary <span class="nowrap">bikes <span class="chip" data-chip="bridge"></span>,</span>
+          and today they carry every speed. <span class="nowrap">In-Motion</span> Copenhagen imagines
+          <span class="nowrap">2050 <span class="chip" data-chip="street"></span>,</span> when the best cycling city in the world
+          is also <em>the safest.</em>
+        </p>
+        <div class="columns">
+          <div>
+            <h2>The problem</h2>
+            <p>The track has not changed as fast as the traffic on it. Riders feel it as crowded tracks, close overtaking and unexpected behaviour.</p>
+          </div>
+          <div>
+            <h2>The direction</h2>
+            <p>Physical change first: wider tracks, better junctions and separated speeds. Then signs and markings that help riders adapt.</p>
+          </div>
+          <div>
+            <h2>The rule</h2>
+            <p>Every idea must make cycling safer without making it look dangerous, or harder to choose.</p>
+          </div>
+          <div>
+            <h2>The project</h2>
+            <p>A strategic design project by Javier Álvarez Becerra at the Royal Danish Academy, 2026.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="key-data" id="key-data" data-section>
+        <div class="key-head">
+          <h2>Copenhagen 2050, <em>in a few words</em></h2>
+          <p><span class="k-vision">Blue words</span> are the city we want. <span class="k-data">Red numbers</span> are where we are today.</p>
+        </div>
+        <div class="field" id="field">
+          <canvas id="field-lines" aria-hidden="true"></canvas>
+          <ul id="field-words"></ul>
+          <div class="word-card" id="word-card" role="status">
+            <strong></strong>
+            <p></p>
+            <small></small>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <div class="viewer" id="viewer" role="dialog" aria-modal="true" aria-labelledby="sheet-title" tabindex="-1" inert>
+      <button type="button" class="tile-button viewer-close" id="viewer-close" aria-label="Back to the cube">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3l14 14M17 3L3 17" /></svg>
+      </button>
+
+      <aside class="sheet" id="sheet">
+        <button type="button" class="tile-button sheet-toggle" id="sheet-toggle" aria-expanded="true" aria-controls="sheet-body">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 3l7 7-7 7" /></svg>
+          <span class="sr">Details</span>
+        </button>
+        <div class="sheet-body" id="sheet-body" tabindex="-1">
+          <p class="sheet-place" id="sheet-place"></p>
+          <h2 id="sheet-title"></h2>
+          <p id="sheet-text"></p>
+          <p class="sheet-stat" id="sheet-stat"></p>
+          <p id="sheet-stat-text"></p>
+          <p class="sheet-small" id="sheet-source"></p>
+          <p class="sheet-small" id="sheet-credit"></p>
+        </div>
+      </aside>
+
+      <ul class="thumbs" id="thumbs" aria-label="Other images"></ul>
+    </div>
+  </body>
+</html>
