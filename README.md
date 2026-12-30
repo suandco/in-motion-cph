@@ -19,3 +19,7 @@ npm run dev
 | Floating words | `src/keywords.ts` |
 
 The six current images are placeholders taken from the project report (five speculative images made with AI and one photo by the author). Replace them with originals at least 2560 px wide.
+
+## Publishing
+
+Every push to `main` builds the site and publishes it to GitHub Pages (`.github/workflows/deploy.yml`). In the repository settings, Pages must use **GitHub Actions** as its source.
