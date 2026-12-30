@@ -25,6 +25,7 @@ let usingKeys = false;
 addEventListener('keydown', () => { usingKeys = true; }, true);
 addEventListener('pointerdown', () => { usingKeys = false; }, true);
 
+let scene: CubeScene | null = null;
 let shown = 0;
 let settle = 0;
 
@@ -60,12 +61,39 @@ function fillViewer(index: number) {
   }));
 }
 
+/** Tell the image where not to lose tiles: under any text or button, and on its subject. */
+function keepClear() {
+  const w = innerWidth, h = innerHeight;
+  const wide = w >= 700;
+  const open = body.classList.contains('sheet-open');
+  const sheetW = open && wide ? sheet.offsetWidth : 0;
+  const sheetH = open && !wide ? sheet.offsetHeight : 0;
+  const pad = parseFloat(getComputedStyle($('.nav')).paddingLeft);
+  const navH = $('.nav').offsetHeight;
+  const strip = $('#thumbs');
+  const gap = 10;
+  // Pixels from the top left, at their final place (not while they animate)
+  const boxes = [
+    [0, 0, pad + $('.nav-home').offsetWidth + gap, navH],
+    [w - sheetW - pad - $('#viewer-close').offsetWidth - gap, 0, w - sheetW, navH],
+    [0, h - sheetH - (wide ? pad : 0) - strip.offsetHeight - gap, pad + strip.offsetWidth + gap, h - sheetH],
+    open ? [w - (sheetW || w), sheetW ? 0 : h - sheetH, w, h] : [w - 130, h - 56 - pad - gap, w, h],
+  ];
+  scene?.setKeep(
+    boxes.map(([x0, y0, x1, y1]) => [x0 / w, 1 - y1 / h, x1 / w, 1 - y0 / h]),
+    shown,
+    visions[shown].subject,
+  );
+}
+addEventListener('resize', keepClear);
+
 function setSheet(open: boolean) {
-  sheet.classList.toggle('open', open);
+  body.classList.toggle('sheet-open', open);
+  $('#sheet-toggle-text').textContent = open ? 'Hide details' : 'Details';
+  keepClear();
   toggle.setAttribute('aria-expanded', String(open));
 }
 
-let scene: CubeScene | null = null;
 try {
   scene = new CubeScene(canvas, visions, {
     onFront(index) { $('#face-name').textContent = visions[index].place; },
@@ -102,12 +130,13 @@ try {
 function go(index: number) {
   if (scene?.show(index)) {
     fillViewer(index);
+    keepClear();
     (usingKeys ? $('#thumbs button') : viewer).focus({ preventScroll: true });
   }
 }
 
 $('#viewer-close').addEventListener('click', () => scene?.close());
-toggle.addEventListener('click', () => setSheet(!sheet.classList.contains('open')));
+toggle.addEventListener('click', () => setSheet(!body.classList.contains('sheet-open')));
 document.getElementById('enter-face')?.addEventListener('click', () => scene?.enter());
 document.getElementById('turn-prev')?.addEventListener('click', () => scene?.turn(-1));
 document.getElementById('turn-next')?.addEventListener('click', () => scene?.turn(1));

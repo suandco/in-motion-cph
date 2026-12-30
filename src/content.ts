@@ -12,11 +12,14 @@ export interface Vision {
   statText: string;
   source: string;
   credit: string;
+  /** What must always be seen: x0, y0, x1, y1 from the top left of the image, 0 to 1. */
+  subject: [number, number, number, number];
 }
 
 const AI_CREDIT = 'Speculative image generated with AI from the author’s concept.';
 const img = (name: string) => `${import.meta.env.BASE_URL}images/${name}.webp`;
 
+// Six images, in this order: the four sides of the cube, then top and bottom.
 export const visions: Vision[] = [
   {
     id: 'bridge',
@@ -29,6 +32,7 @@ export const visions: Vision[] = [
     statText: 'of surveyed riders say crowded tracks at rush hour make riding hard or unsafe today.',
     source: 'In-Motion Copenhagen survey, 2026 (n = 80)',
     credit: AI_CREDIT,
+    subject: [0.45, 0.25, 0.85, 1],
   },
   {
     id: 'gothersgade',
@@ -41,6 +45,7 @@ export const visions: Vision[] = [
     statText: 'of surveyed riders say safer intersections would make them feel safer.',
     source: 'In-Motion Copenhagen survey, 2026 (n = 79)',
     credit: AI_CREDIT,
+    subject: [0.25, 0.25, 0.85, 0.85],
   },
   {
     id: 'dybbolsbro',
@@ -53,6 +58,7 @@ export const visions: Vision[] = [
     statText: 'of surveyed riders say other riders behaving in unexpected ways make riding hard or unsafe today.',
     source: 'In-Motion Copenhagen survey, 2026 (n = 80)',
     credit: AI_CREDIT,
+    subject: [0.2, 0.15, 0.8, 0.85],
   },
   {
     id: 'street',
@@ -65,6 +71,33 @@ export const visions: Vision[] = [
     statText: 'of surveyed riders say better or wider tracks would make them feel safer. It was the top answer.',
     source: 'In-Motion Copenhagen survey, 2026 (n = 79)',
     credit: AI_CREDIT,
+    subject: [0.25, 0.3, 0.95, 1],
+  },
+  {
+    id: 'poster',
+    place: 'A building site in the city',
+    title: 'This street doesn’t exist. Yet.',
+    src: img('poster'),
+    thumb: img('poster-thumb'),
+    text: 'The vision goes back to the street as a question: is this the city you want to ride in? Building sites are a good place to ask, because each street that is opened is a chance to rebuild its track.',
+    stat: '~300',
+    statText: 'cloudburst projects are planned in Copenhagen until 2035.',
+    source: 'City of Copenhagen, 2026',
+    credit: AI_CREDIT,
+    subject: [0.25, 0, 0.85, 0.8],
+  },
+  {
+    id: 'norreport',
+    place: 'Nørreport Station, today',
+    title: 'More bikes, more speeds',
+    src: img('norreport'),
+    thumb: img('norreport-thumb'),
+    text: 'Bikes, e-bikes and shared bikes already park side by side. They also ride side by side, on tracks that were built for slower and more similar traffic.',
+    stat: '100,000+',
+    statText: 'e-bikes have been imported into Denmark every year since 2021.',
+    source: 'Statistics Denmark, 2024',
+    credit: 'Photo by the author, 2026.',
+    subject: [0.1, 0.5, 0.9, 0.9],
   },
 ];
 

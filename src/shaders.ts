@@ -1,7 +1,12 @@
+/** How many hole-free areas the shader accepts. */
+export const KEEP = 8;
+
 export const faceVertex = /* glsl */ `
 varying vec2 vUv;
+varying float vFacing;
 void main() {
   vUv = uv;
+  vFacing = normalize(normalMatrix * normal).z;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }`;
 
@@ -20,8 +25,9 @@ uniform float uTime;
 uniform float uLoad;    // 0 nothing loaded, 1 loaded
 uniform float uView;    // 0 cube face, 1 full screen
 uniform float uMix;     // 0 image A, 1 image B
-uniform float uFill;    // 1 closes the holes (hover)
+uniform vec4 uKeep[KEEP];  // areas (x0, y0, x1, y1) that never get a hole: menu, buttons, panel, subject
 varying vec2 vUv;
+varying float vFacing;
 
 float hash(vec2 p) {
   vec3 q = fract(vec3(p.xyx) * 0.1031);
@@ -45,29 +51,36 @@ vec4 sampleLoading(sampler2D tex, vec2 size, vec2 grid, float s) {
   return textureLod(tex, coverUv(uv, size), lod);
 }
 
-// Holes gather at the top and bottom edges in the full-screen view.
-float holeChance(float y) {
-  float cube = 0.13;
-  float view = y > 0.9 ? 0.55 : y > 0.8 ? 0.36 : y > 0.7 ? 0.16
-             : y < 0.1 ? 0.34 : y < 0.2 ? 0.16 : 0.035;
-  return mix(cube, view, uView) * (1.0 - uFill);
+// Holes only appear in the full-screen view, and they gather at its edges.
+float holeChance(vec2 cell) {
+  vec2 size = vec2(uAspect, 1.0) * uRows;
+  vec2 lo = cell / size + 0.5;
+  vec2 hi = (cell + 1.0) / size + 0.5;
+  for (int i = 0; i < KEEP; i++) {
+    vec4 k = uKeep[i];
+    if (hi.x > k.x && lo.x < k.z && hi.y > k.y && lo.y < k.w) return 0.0;
+  }
+  vec2 mid = (lo + hi) * 0.5 * size;
+  float edge = min(min(mid.x, size.x - mid.x), min(mid.y, size.y - mid.y));
+  return (edge < 1.0 ? 0.4 : edge < 2.0 ? 0.17 : edge < 3.0 ? 0.04 : 0.0) * uView;
 }
 
 void main() {
   vec2 grid = (vUv - 0.5) * vec2(uAspect, 1.0) * uRows;
   vec2 cell = floor(grid);
   vec2 id = cell + 100.0;
-  float y = (cell.y + 0.5) / uRows + 0.5;
   float order = hash(id + 7.7);
 
   // The holes keep moving slowly, as if the image never finishes loading.
   float t = uTime * 0.045 + hash(id + 3.1) * 8.0;
   float epoch = floor(t);
-  vec2 seed = hash(id + 9.4) < uView ? vec2(0.0) : vec2(uSeed * 13.0);
-  float chance = holeChance(y);
-  bool hole = hash(id + seed + epoch * 1.7) < chance;
-  bool wasHole = hash(id + seed + (epoch - 1.0) * 1.7) < chance;
+  float chance = holeChance(cell);
+  bool hole = hash(id + epoch * 1.7) < chance;
+  bool wasHole = hash(id + (epoch - 1.0) * 1.7) < chance;
   float s = hole ? 0.0 : wasHole ? 0.1 + fract(t) * 14.0 : 1.0;
+
+  // On the cube nothing is missing: now and then a cell only gets sharp again
+  if (uView < 0.5 && hash(id + uSeed * 13.0 + epoch * 2.3) < 0.07) s = min(s, 0.3 + fract(t) * 9.0);
 
   s = min(s, (uLoad * 1.6 - order) / 0.6);
 
@@ -82,27 +95,12 @@ void main() {
   vec4 b = sampleLoading(uTexB, uSizeB, grid, s);
   vec3 color = showB ? b.rgb : a.rgb;
 
-  // Seen from inside, through the holes of the cube
-  if (!gl_FrontFacing) color = mix(color, vec3(1.0), 0.45);
+  // A little shade gives the cube its volume; the front face keeps its true colour
+  color *= mix(0.72, 1.0, smoothstep(0.0, 0.85, vFacing));
+
+  // Full screen: the top edge darkens softly so the menu stays readable
+  color *= 1.0 - 0.5 * uView * smoothstep(0.8, 1.0, vUv.y);
 
   gl_FragColor = vec4(color, 1.0);
-  #include <colorspace_fragment>
-}`;
-
-// Top and bottom of the cube: flat brand blue with the same missing cells.
-export const capFragment = /* glsl */ `
-uniform vec3 uColor;
-uniform float uRows;
-uniform float uLoad;
-varying vec2 vUv;
-float hash(vec2 p) {
-  vec3 q = fract(vec3(p.xyx) * 0.1031);
-  q += dot(q, q.yzx + 33.33);
-  return fract((q.x + q.y) * q.z);
-}
-void main() {
-  vec2 id = floor(vUv * uRows) + 40.0;
-  if (hash(id + 2.0) < 0.13 || hash(id) > uLoad * 1.01) discard;
-  gl_FragColor = vec4(uColor, 1.0);
   #include <colorspace_fragment>
 }`;

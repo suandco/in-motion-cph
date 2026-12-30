@@ -1,9 +1,9 @@
 import {
-  Color, DoubleSide, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, PerspectiveCamera,
+  FrontSide, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, PerspectiveCamera,
   PlaneGeometry, Raycaster, Scene, ShaderMaterial, SRGBColorSpace, Texture, TextureLoader,
-  Vector2, WebGLRenderer,
+  Vector2, Vector4, WebGLRenderer,
 } from 'three';
-import { capFragment, faceFragment, faceVertex } from './shaders';
+import { faceFragment, faceVertex, KEEP } from './shaders';
 import type { Vision } from './content';
 
 const TAU = Math.PI * 2;
@@ -12,6 +12,9 @@ const FOV = 35;
 const ROWS = 10;
 const REST_YAW = 0.62;
 const REST_PITCH = 0.42;
+/** Faces 0 to 3 are the sides, then top and bottom. */
+const TOP = 4;
+const BOTTOM = 5;
 /** How far a scroll gesture can pull the face closer before it opens by itself. */
 const COMMIT = 0.3;
 
@@ -53,7 +56,6 @@ export class CubeScene {
   private camera = new PerspectiveCamera(FOV, 1, 0.01, 60);
   private cube = new Group();
   private faces: Mesh<PlaneGeometry, ShaderMaterial>[] = [];
-  private caps: Mesh<PlaneGeometry, ShaderMaterial>[] = [];
   private textures: Texture[] = [];
   private raycaster = new Raycaster();
   private aspect = 1;
@@ -84,34 +86,30 @@ export class CubeScene {
       const material = new ShaderMaterial({
         vertexShader: faceVertex,
         fragmentShader: faceFragment,
-        side: DoubleSide,
+        side: FrontSide,
+        defines: { KEEP },
         uniforms: {
           uTexA: { value: null }, uTexB: { value: null },
           uSizeA: { value: new Vector2(1, 1) }, uSizeB: { value: new Vector2(1, 1) },
           uAspect: { value: 1 }, uRows: { value: ROWS }, uSeed: { value: i + 1 },
-          uTime: { value: 0 }, uLoad: { value: 0 }, uView: { value: 0 }, uMix: { value: 0 }, uFill: { value: 0 },
+          uTime: { value: 0 }, uLoad: { value: 0 }, uView: { value: 0 }, uMix: { value: 0 },
+          uKeep: { value: Array.from({ length: KEEP }, () => new Vector4(2, 2, 2, 2)) },
         },
       });
       const mesh = new Mesh(plane, material);
-      const angle = i * QUARTER;
-      mesh.position.set(Math.sin(angle) / 2, 0, Math.cos(angle) / 2);
-      mesh.rotation.y = angle;
+      if (i < TOP) {
+        const angle = i * QUARTER;
+        mesh.position.set(Math.sin(angle) / 2, 0, Math.cos(angle) / 2);
+        mesh.rotation.y = angle;
+      } else {
+        const side = i === TOP ? 1 : -1;
+        mesh.position.y = side / 2;
+        mesh.rotation.x = -side * QUARTER;
+      }
       mesh.userData.index = i;
       this.faces.push(mesh);
       this.cube.add(mesh);
     });
-    for (const [y, color] of [[0.5, '#1d22b8'], [-0.5, '#b3c5f5']] as const) {
-      const cap = new Mesh(plane, new ShaderMaterial({
-        vertexShader: faceVertex,
-        fragmentShader: capFragment,
-        side: DoubleSide,
-        uniforms: { uColor: { value: new Color(color) }, uRows: { value: ROWS }, uLoad: { value: 0 } },
-      }));
-      cap.position.y = y;
-      cap.rotation.x = -Math.sign(y) * QUARTER;
-      this.caps.push(cap);
-      this.cube.add(cap);
-    }
   }
 
   private async loadTextures() {
@@ -151,7 +149,43 @@ export class CubeScene {
   }
 
   private frontIndex() {
-    return wrap(Math.round(-this.yaw / QUARTER), this.faces.length);
+    if (this.pitch > QUARTER / 2) return TOP;
+    if (this.pitch < -QUARTER / 2) return BOTTOM;
+    return wrap(Math.round(-this.yaw / QUARTER), TOP);
+  }
+
+  /** The turn that puts a face straight in front, by the shortest way from here. */
+  private pose(index: number) {
+    const yaw = index < TOP ? -index * QUARTER : 0;
+    return {
+      yaw: this.yaw + wrap(yaw - this.yaw + Math.PI, TAU) - Math.PI,
+      pitch: index === TOP ? QUARTER : index === BOTTOM ? -QUARTER : 0,
+    };
+  }
+
+  /** The same face at rest, seen at an angle so the cube reads as a volume. */
+  private rest(index: number) {
+    const { yaw, pitch } = this.pose(index);
+    return {
+      yaw: yaw - (index < TOP ? REST_YAW : 0.35),
+      pitch: index < TOP ? REST_PITCH : pitch * 0.66,
+    };
+  }
+
+  /** Areas of the screen, in 0 to 1 from the bottom left, that must stay free of holes. */
+  setKeep(areas: number[][], image: number, subject: number[]) {
+    const { width = 3, height = 2 } = (this.textures[image]?.image ?? {}) as { width?: number; height?: number };
+    const ratio = width / height;
+    // The subject is given on the image, from its top left; the image covers the screen
+    const sx = Math.max(1, ratio / this.aspect), sy = Math.max(1, this.aspect / ratio);
+    const [x0, y0, x1, y1] = subject;
+    areas = [...areas, [
+      (x0 - 0.5) * sx + 0.5, (0.5 - y1) * sy + 0.5,
+      (x1 - 0.5) * sx + 0.5, (0.5 - y0) * sy + 0.5,
+    ]];
+    for (const face of this.faces) {
+      (face.material.uniforms.uKeep.value as Vector4[]).forEach((v, i) => v.fromArray(areas[i] ?? [2, 2, 2, 2]));
+    }
   }
 
   // ---- Input
@@ -179,7 +213,7 @@ export class CubeScene {
       moved += Math.abs(dx) + Math.abs(dy);
       this.yaw += dx * 0.0065;
       this.yawSpeed = dx * 0.0065 * 60;
-      this.pitch = clamp(this.pitch + dy * 0.005, -0.75, 0.75);
+      this.pitch = clamp(this.pitch + dy * 0.006, -1.4, 1.4);
     });
     const end = (e: PointerEvent) => {
       if (id !== e.pointerId) return;
@@ -195,20 +229,25 @@ export class CubeScene {
     el.addEventListener('pointerleave', () => { this.hovering = false; });
   }
 
-  /** Index of the image under the pointer; the caps count as the front image. */
+  /** Index of the image under the pointer. */
   private pick(e: PointerEvent): number | null {
     const r = this.canvas.getBoundingClientRect();
     const p = new Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2);
     this.raycaster.setFromCamera(p, this.camera);
     const hit = this.raycaster.intersectObjects(this.cube.children)[0];
-    return hit ? (hit.object.userData.index ?? this.frontIndex()) : null;
+    return hit ? hit.object.userData.index : null;
   }
 
   turn(direction: number) {
     if (this.open || this.view > 0) return;
-    const to = -(Math.round(-this.yaw / QUARTER) + direction) * QUARTER - REST_YAW * 0.6;
+    const to = this.rest(wrap(this.frontIndex() + direction, this.faces.length));
+    const { yaw, pitch } = this;
     this.yawSpeed = 0;
-    this.tween(this.yaw, to, 800, (v) => { this.yaw = v; });
+    this.tweens.clear();
+    this.tween(0, 1, 900, (t) => {
+      this.yaw = lerp(yaw, to.yaw, t);
+      this.pitch = lerp(pitch, to.pitch, t);
+    });
   }
 
   /** 0 at the top of the page, 1 once the next block is in place. */
@@ -228,16 +267,14 @@ export class CubeScene {
     this.pull = 0;
     this.current = index;
     this.tweens.clear();
-    // Turn the chosen face to the front along the shortest way
-    const target = -index * QUARTER;
-    this.yaw = target + (wrap(this.yaw - target + Math.PI, TAU) - Math.PI);
+    const target = this.pose(index);
     const { yaw, pitch, view } = this;
     this.tween(0, 1, 1500, (t) => {
       this.view = lerp(view, 1, t);
       // Orientation settles before the camera arrives
       const k = Math.min(1, t * 1.6);
-      this.yaw = lerp(yaw, target, k);
-      this.pitch = lerp(pitch, 0, k);
+      this.yaw = lerp(yaw, target.yaw, k);
+      this.pitch = lerp(pitch, target.pitch, k);
     });
     this.events.onOpen(index);
   }
@@ -253,7 +290,7 @@ export class CubeScene {
       // Hand over to the real face, so closing returns to the matching side of the cube
       u.uMix.value = 0;
       this.current = index;
-      this.yaw = -index * QUARTER;
+      Object.assign(this, this.pose(index));
       this.mixing = false;
     });
     return true;
@@ -262,12 +299,13 @@ export class CubeScene {
   close() {
     if (!this.open || this.mixing || this.view < 1) return;
     this.open = false;
-    const { yaw } = this;
+    const { yaw, pitch } = this;
+    const to = this.rest(this.current);
     this.tween(1, 0, 1300, (v) => {
       this.view = v;
       const k = smooth(1 - v);
-      this.yaw = yaw - REST_YAW * k;
-      this.pitch = REST_PITCH * k;
+      this.yaw = lerp(yaw, to.yaw, k);
+      this.pitch = lerp(pitch, to.pitch, k);
     });
     this.events.onClose();
   }
@@ -298,21 +336,21 @@ export class CubeScene {
     // Nothing to draw once the hero has scrolled away
     if (this.recede >= 1) return;
     if (!reducedMotion) this.time += dt;
-    this.layout(front, dt);
+    this.layout(front);
     this.renderer.render(this.scene, this.camera);
     this.events.onFrame(this.renderer.getContext() as WebGL2RenderingContext, this.canvas);
   }
 
-  private layout(front: number, dt: number) {
+  private layout(front: number) {
     const v = this.view;
     const active = this.open || v > 0.0005 ? (this.open ? this.current : front) : -1;
 
     // While peeking, the front face turns part of the way towards you
     const peek = this.open ? 0 : smooth(clamp(v / COMMIT, 0, 1)) * (this.tweens.size ? 0 : 0.55);
-    const facing = Math.round(this.yaw / QUARTER) * QUARTER;
+    const facing = this.pose(front);
     this.cube.rotation.set(
-      lerp(this.pitch, 0, peek),
-      lerp(this.yaw, facing, peek) + this.recede * 1.1,
+      lerp(this.pitch, facing.pitch, peek),
+      lerp(this.yaw, facing.yaw, peek) + this.recede * 1.1,
       0,
     );
 
@@ -342,12 +380,6 @@ export class CubeScene {
       u.uTime.value = this.time;
       u.uView.value = isActive ? smooth(clamp((v - 0.3) / 0.7, 0, 1)) : 0;
       u.uLoad.value = isActive ? load : load * others;
-      const fill = this.hovering && i === front && !this.open && v < 0.01 ? 1 : 0;
-      u.uFill.value = lerp(u.uFill.value, fill, 1 - Math.exp(-dt * 7));
     });
-    for (const cap of this.caps) {
-      cap.visible = others > 0;
-      cap.material.uniforms.uLoad.value = load * others;
-    }
   }
 }

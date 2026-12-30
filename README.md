@@ -18,4 +18,4 @@ npm run dev
 | Menu that turns black or white | `src/nav.ts` |
 | Floating words | `src/keywords.ts` |
 
-The four current images are placeholders taken from the project report (speculative images made with AI). Replace them with originals at least 2560 px wide.
+The six current images are placeholders taken from the project report (five speculative images made with AI and one photo by the author). Replace them with originals at least 2560 px wide.

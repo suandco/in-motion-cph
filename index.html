@@ -83,14 +83,12 @@
     </main>
 
     <div class="viewer" id="viewer" role="dialog" aria-modal="true" aria-labelledby="sheet-title" tabindex="-1" inert>
-      <button type="button" class="tile-button viewer-close" id="viewer-close" aria-label="Back to the cube">
-        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3l14 14M17 3L3 17" /></svg>
-      </button>
+      <button type="button" class="nav-link close" id="viewer-close">Back to the cube ✕</button>
 
       <aside class="sheet" id="sheet">
-        <button type="button" class="tile-button sheet-toggle" id="sheet-toggle" aria-expanded="true" aria-controls="sheet-body">
+        <button type="button" class="sheet-toggle" id="sheet-toggle" aria-expanded="true" aria-controls="sheet-body">
+          <span id="sheet-toggle-text">Hide details</span>
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 3l7 7-7 7" /></svg>
-          <span class="sr">Details</span>
         </button>
         <div class="sheet-body" id="sheet-body" tabindex="-1">
           <p class="sheet-place" id="sheet-place"></p>
