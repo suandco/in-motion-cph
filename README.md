@@ -23,3 +23,9 @@ The six current images are placeholders taken from the project report (five spec
 ## Publishing
 
 Every push to `main` builds the site and publishes it to GitHub Pages (`.github/workflows/deploy.yml`). In the repository settings, Pages must use **GitHub Actions** as its source.
+
+## Loading screen
+
+`src/loader.ts` shows the real download progress of the images while the bikes swap on every beat.
+The two bikes are modelled in `src/bikes.ts`. To add more, drop `.glb` files in `src/bikes/`
+(facing +x, ideally under 1 MB each): they join by themselves. The size is `--bike` in `src/style.css`.

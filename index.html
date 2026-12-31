@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="loading">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -8,8 +8,15 @@
     <meta name="description" content="A strategic direction for safer micromobility in Copenhagen 2050." />
     <meta name="theme-color" content="#ffffff" />
     <script type="module" src="/src/main.ts"></script>
+    <noscript><style>.loader { display: none; } html.loading { overflow: auto; }</style></noscript>
   </head>
   <body>
+    <div class="loader" id="loader" role="progressbar" aria-label="Loading Copenhagen 2050" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <canvas aria-hidden="true"></canvas>
+      <p>Loading Copenhagen 2050</p>
+      <p class="loader-count" id="loader-count">0%</p>
+    </div>
+
     <header class="nav">
       <a class="nav-link nav-home" href="#home">cph in motion</a>
       <nav aria-label="Main">

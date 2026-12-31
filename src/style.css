@@ -48,6 +48,32 @@ section {
   background: #fff;
 }
 
+/* Loading screen */
+html.loading { overflow: hidden; }
+.loader {
+  --bike: 160px;
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: #fff;
+  font-size: 17px;
+  font-weight: 500;
+  transition: opacity 0.35s;
+}
+/* The canvas is larger than the bike's space, so the shadow and the bounce are never cut */
+.loader canvas {
+  width: calc(var(--bike) * 1.25);
+  height: calc(var(--bike) * 1.25);
+  margin: calc(var(--bike) * -0.125);
+  margin-bottom: 0;
+}
+.loader-count { color: var(--blue); font-variant-numeric: tabular-nums; }
+.loader.done { opacity: 0; pointer-events: none; }
+
 /* Navigation: no background. Each word takes black or white from what is behind it. */
 .nav {
   position: fixed;

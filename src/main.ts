@@ -3,6 +3,7 @@ import '@fontsource-variable/newsreader/opsz.css';
 import '@fontsource-variable/newsreader/opsz-italic.css';
 import './style.css';
 import { visions } from './content';
+import { runLoader } from './loader';
 import { sampleCanvas } from './nav';
 import { CubeScene } from './scene';
 import './keywords';
@@ -127,6 +128,13 @@ try {
   $('.face-info').remove();
 }
 
+// The loading screen covers the page until every image is here
+main.inert = true;
+void runLoader(() => scene?.progress ?? 1).then(() => {
+  main.inert = false;
+  scene?.reveal();
+});
+
 function go(index: number) {
   if (scene?.show(index)) {
     fillViewer(index);
@@ -142,7 +150,7 @@ document.getElementById('turn-prev')?.addEventListener('click', () => scene?.tur
 document.getElementById('turn-next')?.addEventListener('click', () => scene?.turn(1));
 
 addEventListener('keydown', (e) => {
-  if (!scene) return;
+  if (!scene || main.inert && !scene.isOpen) return;
   const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
   if (scene.isOpen) {
     if (e.key === 'Escape') scene.close();
